@@ -19,13 +19,13 @@ _RETRYABLE = frozenset({429, 500, 502, 503})
 
 
 def api_key() -> str:
-    """Return ODYSSEUS_API_KEY or GEMINI_API_KEY; raise RuntimeError if unset."""
-    for name in ("ODYSSEUS_API_KEY", "GEMINI_API_KEY"):
+    """Return ODIN_API_KEY or GEMINI_API_KEY; raise RuntimeError if unset."""
+    for name in ("ODIN_API_KEY", "GEMINI_API_KEY"):
         key = os.environ.get(name, "").strip()
         if key:
             return key
     raise RuntimeError(
-        "No API key set: export ODYSSEUS_API_KEY or GEMINI_API_KEY to a Gemini API key."
+        "No API key set: export ODIN_API_KEY or GEMINI_API_KEY to a Gemini API key."
     )
 
 

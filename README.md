@@ -13,7 +13,7 @@ library. The harness package lives in `odin/` and runnable examples live in
 ## Requirements
 
 - Python 3.10+
-- A Gemini API key in `ODYSSEUS_API_KEY` (falls back to `GEMINI_API_KEY`)
+- A Gemini API key in `ODIN_API_KEY` (falls back to `GEMINI_API_KEY`)
 
 ## Run the demo
 
