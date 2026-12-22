@@ -41,7 +41,7 @@ def run_loop(
             name, args = call.get("name", ""), call.get("args") or {}
             on_event("tool_start", call)
             reason = before_tool(call)
-            if reason:
+            if reason is not None:
                 result = f"BLOCKED: {reason}"
             elif name not in tools:
                 result = f"ERROR: unknown tool {name}"
