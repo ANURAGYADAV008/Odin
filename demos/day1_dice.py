@@ -4,7 +4,7 @@ Concept: a tool is a tiny object exposing `.spec` (schema) and `.run(**args)`.
 
 Design rules:
 - The demo owns only the tool, the event printer, and the task; the loop owns
-  the turn machinery and the provider owns the Gemini wire format.
+  the turn machinery and the provider owns the OpenAI wire format.
 - Events print live, and the final transcript is printed for verification.
 """
 

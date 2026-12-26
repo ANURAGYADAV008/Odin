@@ -25,7 +25,7 @@ _MAX_OUTPUT = 12000
 
 @dataclass
 class Tool:
-    """A named callable with the Gemini function schema and its run function."""
+    """A named callable with the model function schema and its run function."""
     name: str
     spec: dict
     run: Callable

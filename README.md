@@ -6,7 +6,7 @@ library. The harness package lives in `odin/` and runnable examples live in
 
 ## Day 1
 
-- `odin/provider.py` — Gemini HTTP provider and neutral message wire format.
+- `odin/provider.py` — OpenAI HTTP provider and neutral message wire format.
 - `odin/loop.py` — turn engine with tool execution, events, and safety hooks.
 - `demos/day1_dice.py` — hand-written `roll_dice` tool driven by the loop.
 
@@ -22,7 +22,8 @@ library. The harness package lives in `odin/` and runnable examples live in
 ## Requirements
 
 - Python 3.10+
-- A Gemini API key in `ODIN_API_KEY` (falls back to `GEMINI_API_KEY`)
+- An OpenAI API key in `OPENAI_API_KEY` or `OPEN_AI_API_KEY` (also accepts
+  `ODIN_API_KEY`); it can also live in `odin/.env` as `OPEN_AI_API_KEY=...`
 
 ## Run the demos
 

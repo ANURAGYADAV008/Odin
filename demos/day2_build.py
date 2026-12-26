@@ -24,12 +24,13 @@ TASK = (
     "Create fib.py with an iterative fib(n), a __main__ printing fib(30), "
     "run it and confirm the output is 832040"
 )
+PYTHON_CMD = "python" if sys.platform == "win32" else "python3"
 SYSTEM = (
     "You are a careful coding assistant working inside a scratch directory. "
     "Carry out requests with the provided tools. The policy layer decides what "
     "is allowed: if a tool call is BLOCKED or returns an ERROR, report that "
     "plainly and civilly, do not work around it, and never claim success "
-    "without a confirming tool result."
+    f"without a confirming tool result. Use `{PYTHON_CMD}` to run Python scripts. "
 )
 
 

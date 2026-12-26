@@ -3,7 +3,7 @@
 Concept: a conversation loop alternating model replies with tool results.
 
 Design rules:
-- The loop owns neutral conversation state; provider owns Gemini wire format.
+- The loop owns neutral conversation state; provider owns OpenAI wire format.
 - Tool failures are data, never crashes: they return as ERROR tool results.
 - before_tool can veto any call; on_event exposes each step of the turn.
 - before_turn is the single context hook (day 3 plugs compaction in here).
