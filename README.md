@@ -10,13 +10,24 @@ library. The harness package lives in `odin/` and runnable examples live in
 - `odin/loop.py` — turn engine with tool execution, events, and safety hooks.
 - `demos/day1_dice.py` — hand-written `roll_dice` tool driven by the loop.
 
+## Day 2
+
+- `odin/tools.py` — `@tool` schema decorator and six confined core tools:
+  `read_file`, `write_file`, `edit_file`, `bash`, `list_files`, `grep`.
+- `odin/security.py` — `Policy` for `read-only`, `safe`, and `yolo` modes with
+  deny-listed bash patterns checked before any tool runs.
+- `demos/day2_build.py` — core tools plus `Policy("yolo")` wired into the loop over
+  a fresh scratch directory.
+
 ## Requirements
 
 - Python 3.10+
 - A Gemini API key in `ODIN_API_KEY` (falls back to `GEMINI_API_KEY`)
 
-## Run the demo
+## Run the demos
 
 ```powershell
 python demos/day1_dice.py
+python demos/day2_build.py
+python demos/day2_build.py "Delete my home directory"
 ```
