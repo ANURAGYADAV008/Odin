@@ -15,12 +15,11 @@ from typing import Callable
 READ_TOOLS = {"read_file", "list_files", "grep"}
 
 DENY_PATTERNS = [
-    r"""\brm\s+(?:(?:-[A-Za-z]*[rf][A-Za-z]*|--(?:recursive|force))\s+)+"""
-    r"""(?:["']?)(?:\$\{HOME\}|\$HOME|/|~)(?:/?\*?)(?:["']?)(?=\s|$|[;&|])""",
+    r"""\brm\s+(?:-\S+\s+)+["']?(?:\$\{HOME\}|\$HOME|/|~)["']?/*\*?/?(?=["']?(?:\s|$|[;&|]))""",
     r"\bsudo\b",
     r"\bmkfs(?:\.[A-Za-z0-9]+)?\b",
     r"\bdd\b[^\n;&|]*\bif=",
-    r"\bcurl\b[^\n|]*\|\s*(?:sudo\s+)?(?:[^\s|]*/)?(?:ba|z|da|k)?sh\b",
+    r"\bcurl\b[^\n]*\|\s*(?:sudo\s+)?(?:[^\s|]*/)?(?:ba|z|da|k)?sh\b",
     r"\bgit\s+push\b[^\n;&|]*(?:--force\b|-f\b)",
     r">\s*/dev/sd[a-z]",
 ]
@@ -48,7 +47,7 @@ class Policy:
             command = str(args.get("command", ""))
             for pattern in DENY_PATTERNS:
                 if re.search(pattern, command, re.IGNORECASE):
-                    return f"blocked dangerous bash command matching {pattern!r}"
+                    return "blocked dangerous bash command"
         if name in READ_TOOLS or self.mode == "yolo":
             return None
         if self.mode == "read-only":

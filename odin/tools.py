@@ -46,25 +46,21 @@ def tool(description: str, **params: str) -> Callable[[Callable], Tool]:
             properties[name] = {"type": "string", "description": params.get(name, "")}
             if param.default is inspect.Parameter.empty:
                 required.append(name)
-        schema = {
-            "name": fn.__name__,
-            "description": description,
-            "parameters": {"type": "object", "properties": properties, "required": required},
-        }
+        parameters = {"type": "object", "properties": properties, "required": required}
+        schema = {"name": fn.__name__, "description": description, "parameters": parameters}
         return Tool(name=fn.__name__, spec={"schema": schema}, run=fn)
     return decorate
 
 
-def _walk(root: str) -> list[tuple[str, str, str]]:
-    """Return sorted (full, relative, basename) file triples, skipping ignored dirs."""
-    found: list[tuple[str, str, str]] = []
+def _walk(root: str) -> list[tuple[str, str]]:
+    """Return sorted (relative, basename) pairs, skipping ignored dirs."""
+    found: list[tuple[str, str]] = []
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [name for name in dirnames if name not in _IGNORE_DIRS]
         for filename in filenames:
-            full = os.path.join(dirpath, filename)
-            rel = os.path.relpath(full, root).replace(os.sep, "/")
-            found.append((full, rel, filename))
-    return sorted(found, key=lambda item: item[1])
+            rel = os.path.relpath(os.path.join(dirpath, filename), root).replace(os.sep, "/")
+            found.append((rel, filename))
+    return sorted(found)
 
 
 def _matches(rel: str, name: str, pattern: str) -> bool:
@@ -77,6 +73,7 @@ def _matches(rel: str, name: str, pattern: str) -> bool:
 def core_tools(workdir: str) -> list[Tool]:
     """Build the six core tools, all confined to the real path of `workdir`."""
     root = os.path.realpath(workdir)
+
     def resolve(path: str) -> str:
         """Resolve `path` under root; reject escapes after symlinks are followed."""
         full = os.path.realpath(os.path.join(root, path))
@@ -88,6 +85,7 @@ def core_tools(workdir: str) -> list[Tool]:
         if os.path.normcase(inside) != os.path.normcase(root):
             raise PermissionError(f"{path!r} escapes the working directory")
         return full
+
     @tool("Read a text file with lines numbered as N<TAB>line", path="File path inside the working directory")
     def read_file(path: str) -> str:
         """Return up to 4000 numbered lines of a file, noting the total if cut."""
@@ -97,6 +95,7 @@ def core_tools(workdir: str) -> list[Tool]:
         if len(lines) > _MAX_READ_LINES:
             numbered.append(f"... (truncated at {_MAX_READ_LINES} of {len(lines)} lines)")
         return "\n".join(numbered)
+
     @tool("Write text to a file, creating parent directories", path="File path", content="Text to write")
     def write_file(path: str, content: str) -> str:
         """Write `content` to `path` and report the character count."""
@@ -105,6 +104,7 @@ def core_tools(workdir: str) -> list[Tool]:
         with open(full, "w", encoding="utf-8") as handle:
             handle.write(content)
         return f"Wrote {len(content)} chars to {path}"
+
     @tool("Replace a snippet that appears exactly once", path="File path", old="Exact text to replace", new="Replacement text")
     def edit_file(path: str, old: str, new: str) -> str:
         """Replace the unique occurrence of `old` with `new` in `path`."""
@@ -120,6 +120,7 @@ def core_tools(workdir: str) -> list[Tool]:
         with open(full, "w", encoding="utf-8") as handle:
             handle.write(text.replace(old, new, 1))
         return f"Edited {path}"
+
     @tool("Run a shell command in the working directory", command="Shell command", timeout="Seconds before timeout (default 120)")
     def bash(command: str, timeout: str = "120") -> str:
         """Run `command` in the shell, combining stdout and stderr; bound output."""
@@ -137,24 +138,27 @@ def core_tools(workdir: str) -> list[Tool]:
             omitted = len(output) - _MAX_OUTPUT
             output = f"{output[:6000]}\n... [truncated {omitted} chars] ...\n{output[-6000:]}"
         return output
+
     @tool("List files matching a pattern", pattern="fnmatch pattern (default **/*)")
     def list_files(pattern: str = "**/*") -> str:
         """List matching files sorted, capped at 500 entries with an overflow line."""
-        matches = [rel for _, rel, name in _walk(root) if _matches(rel, name, pattern)]
+        matches = [rel for rel, name in _walk(root) if _matches(rel, name, pattern)]
         extra = len(matches) - 500
         lines = matches[:500]
         if extra > 0:
             lines.append(f"and {extra} more")
         return "\n".join(lines)
+
     @tool("Search files with a Python regex", regex="Regular expression", pattern="fnmatch file pattern (default *)")
     def grep(regex: str, pattern: str = "*") -> str:
         """Return up to 200 matching lines as path:lineno:text, clipped to 200 chars."""
         rx = re.compile(regex)
         hits: list[str] = []
-        for full, rel, name in _walk(root):
+        for rel, name in _walk(root):
             if not _matches(rel, name, pattern):
                 continue
-            with open(full, encoding="utf-8", errors="replace") as handle:
+            # Resolve discovered paths too, so a symlink cannot leak outside files.
+            with open(resolve(rel), encoding="utf-8", errors="replace") as handle:
                 for lineno, line in enumerate(handle, 1):
                     if rx.search(line):
                         hits.append(f"{rel}:{lineno}: {line.rstrip()[:200]}")
