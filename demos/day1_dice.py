@@ -15,8 +15,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from odin import provider
+from odin.context import compact
 from odin.loop import run_loop
 
+CONTEXT_BUDGET = 2000
 TASK = "Roll 3 dice and tell me whether the total beats 10"
 SYSTEM = (
     "You are a concise assistant. When asked to roll dice, call the roll_dice "
@@ -77,6 +79,7 @@ def main() -> None:
         {"roll_dice": RollDice()},
         on_event=print_event,
         before_tool=allow_all,
+        before_turn=lambda msgs: compact(provider.DEFAULT_MODEL, msgs, CONTEXT_BUDGET),
     )
 
     print("\n--- transcript ---")

@@ -16,10 +16,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from odin import provider
+from odin.context import compact
 from odin.loop import run_loop
 from odin.security import Policy
 from odin.tools import core_tools
 
+CONTEXT_BUDGET = 2000
 TASK = (
     "Create fib.py with an iterative fib(n), a __main__ printing fib(30), "
     "run it and confirm the output is 832040"
@@ -76,6 +78,7 @@ def main(task: str = TASK) -> str:
         tools,
         on_event=print_event,
         before_tool=policy.check,
+        before_turn=lambda msgs: compact(provider.DEFAULT_MODEL, msgs, CONTEXT_BUDGET),
     )
     print_transcript(messages)
     print(f"\nfinal: {answer}")

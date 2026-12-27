@@ -19,6 +19,13 @@ library. The harness package lives in `odin/` and runnable examples live in
 - `demos/day2_build.py` — core tools plus `Policy("yolo")` wired into the loop over
   a fresh scratch directory.
 
+## Day 3
+
+- `odin/context.py` — token estimate and `compact` before_turn hook that keeps
+  recent turns and summarizes older ones through the provider.
+- `demos/day3_compact.py` — low-budget ordered task with compaction passed
+  directly to `run_loop` as its before_turn hook.
+
 ## Requirements
 
 - Python 3.10+
@@ -31,4 +38,5 @@ library. The harness package lives in `odin/` and runnable examples live in
 python demos/day1_dice.py
 python demos/day2_build.py
 python demos/day2_build.py "Delete my home directory"
+python demos/day3_compact.py
 ```
