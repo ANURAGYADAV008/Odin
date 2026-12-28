@@ -8,7 +8,8 @@ Design rules:
 - ODIN.md and skills/ are data in the working directory, so behavior changes
   without editing harness code.
 - System prompt = build_system_prompt(workdir, extra=catalog_prompt(workdir)).
-- Compaction stays wired through before_turn with a configurable token budget.
+- Compaction stays wired through before_turn with a configurable token budget
+  covering the system prompt, tool schemas, and conversation together.
 """
 
 import os
@@ -20,7 +21,7 @@ from typing import Callable
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from odin import memory, provider, skills
-from odin.context import compact
+from odin.context import compact, estimate_tokens
 from odin.loop import run_loop
 from odin.security import Policy
 from odin.tools import core_tools, tool
@@ -74,17 +75,27 @@ def run_agent(
 ) -> tuple[str, list[dict]]:
     """Run one fresh conversation over `workdir` with memory and skills wired in.
 
-    Returns the final answer and the neutral transcript. `on_compact` receives
-    message counts before and after whenever the before_turn hook compacts.
+    Returns the final answer and the neutral transcript. `budget_tokens` is the
+    whole-context budget: system prompt and tool schema tokens are subtracted
+    before `compact` budgets the message list. `on_compact` receives message
+    counts before and after whenever the before_turn hook compacts.
     """
     os.makedirs(workdir, exist_ok=True)
     messages = [{"role": "user", "text": task}]
     policy = Policy("yolo")
     emit = on_event or (lambda kind, payload: None)
+    system = system_for(workdir)
+    tools = build_tools(workdir)
+    specs = [item.spec for item in tools.values()]
+    overhead = estimate_tokens([
+        {"role": "system", "text": system},
+        {"role": "tools", "text": str(specs)},
+    ])
+    message_budget = max(1.0, float(budget_tokens) - overhead)
 
     def before_turn(msgs: list[dict]) -> list[dict]:
         before = len(msgs)
-        updated = compact(provider.DEFAULT_MODEL, msgs, budget_tokens)
+        updated = compact(provider.DEFAULT_MODEL, msgs, message_budget)
         if updated is not msgs:
             if on_compact is not None:
                 on_compact(before, len(updated))
@@ -94,9 +105,9 @@ def run_agent(
 
     answer = run_loop(
         provider.DEFAULT_MODEL,
-        system_for(workdir),
+        system,
         messages,
-        build_tools(workdir),
+        tools,
         on_event=emit,
         before_tool=policy.check,
         max_turns=max_turns,

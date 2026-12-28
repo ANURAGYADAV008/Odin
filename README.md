@@ -26,6 +26,18 @@ library. The harness package lives in `odin/` and runnable examples live in
 - `demos/day3_compact.py` — low-budget ordered task with compaction passed
   directly to `run_loop` as its before_turn hook.
 
+## Day 4
+
+- `odin/memory.py` — `build_system_prompt` injects the Odin base prompt, platform
+  and real working directory, `ODIN.md` project memory, and optional sections;
+  `remember` appends `- note` lines to `ODIN.md`.
+- `odin/skills.py` — `catalog` and `catalog_prompt` discover
+  `skills/<name>/SKILL.md` files and their front matter descriptions; `read_skill`
+  loads a named skill or returns an error listing what is available.
+- `demos/day4_memory_skills.py` — `remember` and `use_skill` tools plus the
+  memory/skills system prompt wired into the loop; compaction budgets the whole
+  context (system prompt, tool schemas, and conversation) with `before_turn`.
+
 ## Requirements
 
 - Python 3.10+
@@ -39,4 +51,5 @@ python demos/day1_dice.py
 python demos/day2_build.py
 python demos/day2_build.py "Delete my home directory"
 python demos/day3_compact.py
+python demos/day4_memory_skills.py
 ```
