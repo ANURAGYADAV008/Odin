@@ -38,6 +38,19 @@ library. The harness package lives in `odin/` and runnable examples live in
   memory/skills system prompt wired into the loop; compaction budgets the whole
   context (system prompt, tool schemas, and conversation) with `before_turn`.
 
+## Day 5
+
+- `odin/session.py` — durable JSONL transcripts in `.odin/sessions/` named
+  `<unix-timestamp>-<slug>.jsonl`, torn-tail-safe `load`, crash repair for
+  unanswered tool calls, and `latest`.
+- `odin/subagent.py` — depth-limited `spawn_agent` tool delegating a
+  self-contained task to a fresh child harness with clean context.
+- `odin/harness.py` — `Harness` composes memory, skills, core/memory/skill/
+  sub-agent tools, policy, whole-context compaction, and durable session
+  persistence with resume.
+- `demos/day5_harness.py` — one `Harness` run over a scratch directory with
+  events and the reloaded JSONL transcript printed.
+
 ## Requirements
 
 - Python 3.10+
@@ -52,4 +65,5 @@ python demos/day2_build.py
 python demos/day2_build.py "Delete my home directory"
 python demos/day3_compact.py
 python demos/day4_memory_skills.py
+python demos/day5_harness.py
 ```
