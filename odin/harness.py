@@ -6,9 +6,9 @@ memory, skill, and sub-agent tools, and compacting the conversation through the
 loop's before_turn hook.
 
 Design rules:
-- Every run appends user, assistant, and tool messages to the session file.
+- A durable harness appends user, assistant, and tool messages to its session.
 - Loading heals a torn tail and persists crash-repair placeholders before reuse.
-- Child harnesses start with a fresh session and clean conversation context.
+- Child harnesses run in memory with clean context, creating no extra files.
 - budget_tokens covers system prompt, tool schemas, and messages together.
 """
 
@@ -20,7 +20,7 @@ from . import memory, provider, session, skills, subagent
 from .context import compact, estimate_tokens
 from .loop import run_loop
 from .security import Policy
-from .tools import core_tools, tool
+from .tools import Tool, core_tools, tool
 
 DEFAULT_BUDGET_TOKENS = 12000
 
@@ -44,6 +44,8 @@ class Harness:
         max_depth: int = 2,
         on_event: Callable[[str, object], None] | None = None,
         system_extra: str = "",
+        extra_tools: list[Tool] | None = None,
+        persist: bool = True,
     ) -> None:
         """Create or reopen a harness session in `workdir` with all pieces wired."""
         self.workdir = os.fspath(workdir)
@@ -56,20 +58,25 @@ class Harness:
         self.budget_tokens = budget_tokens
         self.on_event = on_event
         self.system_extra = system_extra
+        self.extra_tools = list(extra_tools or [])
+        self.persist = persist
 
-        if session_path is None:
-            existing = session.latest(self.workdir) if resume else None
-            self.session_path = existing or session.new_session(self.workdir, label)
+        if not persist:
+            self.session_path = None
+            self.messages = []
         else:
-            self.session_path = os.fspath(session_path)
-            parent = os.path.dirname(os.path.abspath(self.session_path))
-            os.makedirs(parent, exist_ok=True)
-            if not os.path.exists(self.session_path):
-                with open(self.session_path, "x", encoding="utf-8"):
-                    pass
-
-        self.messages = session.load(self.session_path)
-        self._rewrite_session()  # heal torn tails and persist any repair messages
+            if session_path is None:
+                existing = session.latest(self.workdir) if resume else None
+                self.session_path = existing or session.new_session(self.workdir, label)
+            else:
+                self.session_path = os.fspath(session_path)
+                parent = os.path.dirname(os.path.abspath(self.session_path))
+                os.makedirs(parent, exist_ok=True)
+                if not os.path.exists(self.session_path):
+                    with open(self.session_path, "x", encoding="utf-8"):
+                        pass
+            self.messages = session.load(self.session_path)
+            self._rewrite_session()  # heal torn tails and persist repair messages
 
         extras = [skills.catalog_prompt(self.workdir), system_extra]
         self.system = memory.build_system_prompt(
@@ -113,6 +120,7 @@ class Harness:
             self._child_harness, depth=self.depth, max_depth=self.max_depth
         )
         items = core_tools(workdir) + [use_skill, remember, spawn_agent]
+        items += self.extra_tools
         return {item.name: item for item in items}
 
     def _child_harness(self, depth: int) -> "Harness":
@@ -121,26 +129,27 @@ class Harness:
             self.workdir,
             model=self.model,
             policy=self.policy,
-            resume=False,
             budget_tokens=self.budget_tokens,
             max_turns=self.max_turns,
             depth=depth,
             max_depth=self.max_depth,
             on_event=self.on_event,
             system_extra=self.system_extra,
-            label=f"subagent-{depth}",
+            extra_tools=self.extra_tools,
+            persist=False,
         )
 
     def _emit(self, kind: str, payload: object) -> None:
         """Persist new assistant/tool messages, then forward the event."""
-        if kind == "assistant" and isinstance(payload, dict):
-            session.append(self.session_path, payload)
-        elif kind == "tool_end" and isinstance(payload, dict):
-            session.append(self.session_path, {
-                "role": "tool",
-                "name": payload.get("name", ""),
-                "text": str(payload.get("result", "")),
-            })
+        if self.persist and self.session_path is not None:
+            if kind == "assistant" and isinstance(payload, dict):
+                session.append(self.session_path, payload)
+            elif kind == "tool_end" and isinstance(payload, dict):
+                session.append(self.session_path, {
+                    "role": "tool",
+                    "name": payload.get("name", ""),
+                    "text": str(payload.get("result", "")),
+                })
         if self.on_event is not None:
             self.on_event(kind, payload)
 
@@ -157,7 +166,8 @@ class Harness:
         """Append `task` as a user turn, run the loop, and return the final reply."""
         user_message = {"role": "user", "text": str(task)}
         self.messages.append(user_message)
-        session.append(self.session_path, user_message)
+        if self.persist and self.session_path is not None:
+            session.append(self.session_path, user_message)
         return run_loop(
             self.model,
             self.system,
